@@ -147,6 +147,7 @@ export const TextEditorRevealType = {
   InCenterIfOutsideViewport: 2,
   AtTop: 3,
 } as const;
+export const TextEditorSelectionChangeKind = { Keyboard: 1, Mouse: 2, Command: 3 } as const;
 
 export class StatusBarItem {
   text = "";
@@ -494,12 +495,22 @@ export class TextEditor {
   readonly decorations = new Map<TextEditorDecorationType, (Range | DecorationOptions)[]>();
   /** What the editor was asked to scroll into view, in the order it was asked. */
   readonly revealed: Range[] = [];
+  private shown: Range[] | undefined;
 
   constructor(
     readonly document: TextDocument,
     line = 0,
   ) {
     this.selection = new Selection(line, 0, line, 0);
+  }
+
+  /** The whole document unless a test scrolls it. */
+  get visibleRanges(): Range[] {
+    return this.shown ?? [new Range(0, 0, Math.max(this.document.lineCount - 1, 0), 0)];
+  }
+
+  set visibleRanges(ranges: Range[]) {
+    this.shown = ranges;
   }
 
   setDecorations(type: TextEditorDecorationType, items: (Range | DecorationOptions)[]): void {
@@ -574,6 +585,8 @@ export const state = {
   outputChannels: [] as OutputChannel[],
   treeViews: [] as TreeView<unknown>[],
   activeEditorChanged: new EventEmitter<TextEditor | undefined>(),
+  editorSelectionChanged: new EventEmitter<{ textEditor: TextEditor; kind?: number }>(),
+  editorScrolled: new EventEmitter<{ textEditor: TextEditor; visibleRanges: Range[] }>(),
   windowStateChanged: new EventEmitter<{ focused: boolean }>(),
   globalState: new Map<string, unknown>(),
   /** Per-workspace state, which is where a toolbar toggle is remembered instead of in settings. */
@@ -601,6 +614,8 @@ export function reset(): void {
   state.outputChannels = [];
   state.treeViews = [];
   state.activeEditorChanged = new EventEmitter();
+  state.editorSelectionChanged = new EventEmitter();
+  state.editorScrolled = new EventEmitter();
   state.windowStateChanged = new EventEmitter();
   state.globalState = new Map();
   state.workspaceState = new Map();
@@ -1053,6 +1068,18 @@ export const window = {
     dispose: () => void;
   } {
     return state.activeEditorChanged.event(listener);
+  },
+
+  onDidChangeTextEditorSelection(
+    listener: (event: { textEditor: TextEditor; kind?: number }) => unknown,
+  ): { dispose: () => void } {
+    return state.editorSelectionChanged.event(listener);
+  },
+
+  onDidChangeTextEditorVisibleRanges(
+    listener: (event: { textEditor: TextEditor; visibleRanges: Range[] }) => unknown,
+  ): { dispose: () => void } {
+    return state.editorScrolled.event(listener);
   },
 
   onDidChangeWindowState(listener: (windowState: { focused: boolean }) => unknown): {

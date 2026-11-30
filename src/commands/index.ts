@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import type { ChangeModel, PendingFile } from "../model";
 import type { BaselineStore } from "../storage";
-import { revealAdjacentHunk, revealNextHunk } from "../ui/hunkNavigation";
+import { revealAdjacentHunk, revealNextHunk, watchFirstHunk } from "../ui/hunkNavigation";
 import { BASE_SCHEME, CURRENT_SCHEME, REVIEW_SCHEME, toReviewUri } from "../ui/schemes";
 import {
   ACCEPT_ALL,
@@ -72,7 +72,7 @@ export function registerCommands(
   context: vscode.ExtensionContext,
   model: ChangeModel,
   store: BaselineStore,
-  log?: Pick<vscode.LogOutputChannel, "debug">,
+  log?: Pick<vscode.LogOutputChannel, "debug" | "warn">,
 ): void {
   const register = (command: string, handler: CommandHandler) => {
     context.subscriptions.push(vscode.commands.registerCommand(command, handler));
@@ -130,10 +130,13 @@ export function registerCommands(
         firstChange !== undefined && Number.isFinite(firstChange)
           ? new vscode.Range(firstChange, 0, firstChange, 0)
           : undefined;
-      await vscode.window.showTextDocument(
+      const editor = await vscode.window.showTextDocument(
         doc,
         selection ? { preview: true, selection } : { preview: true },
       );
+      if (selection && log) {
+        watchFirstHunk(editor, model, file.key, selection.start.line, log);
+      }
       return;
     }
     const title = `${vscode.workspace.asRelativePath(file.uri)} (ChangeLens)`;

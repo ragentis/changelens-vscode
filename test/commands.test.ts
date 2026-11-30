@@ -638,6 +638,93 @@ test("a change opens in the unified review editor", async () => {
   provider.dispose();
 });
 
+/** Opens the review of a file whose first change is on line 3, with time held still. */
+async function openReviewOfThirdLine(): Promise<{
+  active: editor.TextEditor;
+  log: editor.OutputChannel;
+}> {
+  await write("a.ts", "one\ntwo\nthree\nfour\n");
+  await model.initialize();
+  await agentWrote("a.ts", "one\ntwo\nTHREE\nfour\n");
+  const provider = new ReviewFileSystemProvider(model);
+  editor.workspace.registerFileSystemProvider(REVIEW_SCHEME, provider, { isReadonly: true });
+  const log = editor.window.createOutputChannel("ChangeLens");
+  registerCommands(editor.createExtensionContext(), model, store, log);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  await editor.run("changelens.openDiff", key("a.ts"));
+  return { active: must(editor.state.activeTextEditor, "the review editor"), log };
+}
+
+/** Scrolls the review the way VS Code reports it, as the given 0-based line span. */
+function scroll(active: editor.TextEditor, first: number, last: number): void {
+  active.visibleRanges = [new editor.Range(first, 0, last, 0)];
+  editor.state.editorScrolled.fire({ textEditor: active, visibleRanges: active.visibleRanges });
+}
+
+test("a review whose first change left the screen is logged, without moving it", async () => {
+  const { active, log } = await openReviewOfThirdLine();
+
+  scroll(active, 0, 1);
+  scroll(active, 1, 4);
+  vi.advanceTimersByTime(2000);
+  vi.useRealTimers();
+
+  expect(active.revealed).toEqual([]);
+  const line = must(log.lines.at(-1), "the logged line");
+  expect(line).toContain("did not keep its first change on line 3 on screen");
+  expect(line).toContain("opened on lines 1–6 with the cursor on line 3");
+  expect(line).toMatch(/showed lines 1–2 after \d+ ms, showed lines 2–5 after \d+ ms/);
+});
+
+test("a review scrolled through many times lists only its first moves", async () => {
+  const { active, log } = await openReviewOfThirdLine();
+
+  for (let first = 0; first < 12; first++) {
+    scroll(active, first % 2, (first % 2) + 1);
+  }
+  vi.advanceTimersByTime(2000);
+  vi.useRealTimers();
+
+  const line = must(log.lines.at(-1), "the logged line");
+  expect(line.match(/showed lines/g)).toHaveLength(9);
+  expect(line).toMatch(/, and 3 more\.$/);
+});
+
+test("accepting the first block ends the watch before the review reloads", async () => {
+  const { active, log } = await openReviewOfThirdLine();
+
+  await editor.run("changelens.acceptHunkAtCursor");
+  scroll(active, 0, 1);
+  vi.advanceTimersByTime(2000);
+  vi.useRealTimers();
+
+  expect(log.lines).toEqual([]);
+});
+
+test("a review left on its first change logs nothing", async () => {
+  const { log } = await openReviewOfThirdLine();
+
+  vi.advanceTimersByTime(2000);
+  vi.useRealTimers();
+
+  expect(log.lines).toEqual([]);
+});
+
+test("a review the user clicked into logs nothing", async () => {
+  const { active, log } = await openReviewOfThirdLine();
+
+  scroll(active, 0, 1);
+  active.selection = new editor.Selection(0, 0, 0, 0);
+  editor.state.editorSelectionChanged.fire({
+    textEditor: active,
+    kind: editor.TextEditorSelectionChangeKind.Mouse,
+  });
+  vi.advanceTimersByTime(2000);
+  vi.useRealTimers();
+
+  expect(log.lines).toEqual([]);
+});
+
 test("the diff editor mode opens the built-in diff instead", async () => {
   editor.state.configuration.set("changelens.defaultReviewMode", "diffEditor");
   await write("a.ts", "one\n");
