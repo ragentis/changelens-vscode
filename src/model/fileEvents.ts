@@ -509,7 +509,7 @@ export class FileEvents {
   }
 
   private logAdoptions(operation: string, adoptions: Adoptions): void {
-    this.context.logFiles(`${operation}; files entered the baseline`, adoptions.entered);
+    this.context.logFiles(`${operation}; files entered the baseline`, adoptions.entered, "debug");
     this.context.logFiles(`${operation}; pending files entered the baseline`, adoptions.pending);
   }
 

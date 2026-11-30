@@ -128,7 +128,7 @@ export class BaselineCapture {
       }
     }
 
-    this.context.logFiles(`${reason}; files entered the baseline`, entered);
+    this.context.logFiles(`${reason}; files entered the baseline`, entered, "debug");
 
     // Scope listings omit retained excluded baselines, so recheck the stored total after additions.
     this.context.warnIfCrowded();
@@ -181,7 +181,11 @@ export class BaselineCapture {
       this.tracked.removePending(key);
     }
 
-    this.context.logFiles("Git rewrote the working tree; files entered the baseline", adopted);
+    this.context.logFiles(
+      "Git rewrote the working tree; files entered the baseline",
+      adopted,
+      "debug",
+    );
     this.context.logFiles(
       "Git rewrote the working tree; pending files entered the baseline",
       wasPending,

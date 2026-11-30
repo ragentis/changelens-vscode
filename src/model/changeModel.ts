@@ -176,7 +176,7 @@ export class ChangeModel implements vscode.Disposable {
       }
       await this.context.setViewMode(mode);
       // Regrouping replaces every row, so this is one more point where the panel can fall behind.
-      this.context.log.info(
+      this.context.log.debug(
         `The changes panel switched to the ${mode} view with ${countFiles(this.files.length)} pending.`,
       );
       this.fire();
@@ -356,7 +356,7 @@ export class ChangeModel implements vscode.Disposable {
       }
     }
 
-    this.context.log.info(
+    this.context.log.debug(
       `${trustStat ? "The scan by stat" : "The refresh by content"} finished with ${countFiles(tracked.allPending().length)} pending, from ${before} before.`,
     );
     this.fire();

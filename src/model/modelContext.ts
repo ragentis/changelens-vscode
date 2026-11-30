@@ -20,12 +20,16 @@ const WARNING_INTERVAL_MS = 60_000;
 /** Enough paths to recognise what moved; a pasted folder or a pull can name thousands. */
 const LOGGED_PATH_LIMIT = 20;
 
-/** Records what put files into the baseline, so a review that vanished can be traced. */
+/**
+ * Records what put files into the baseline, so a review that vanished can be traced. Writes that
+ * took pending changes out of review go to info; routine writes and scans only to debug.
+ */
 export interface ModelLog {
   info(message: string): void;
+  debug(message: string): void;
 }
 
-const SILENT_LOG: ModelLog = { info: () => undefined };
+const SILENT_LOG: ModelLog = { info: () => undefined, debug: () => undefined };
 
 /** `count` with its noun, for log lines that report how many files something covered. */
 export function countFiles(count: number): string {
@@ -110,7 +114,7 @@ export class ModelContext implements vscode.Disposable {
   }
 
   /** Records `what` with the files it names, or nothing when it named none. */
-  logFiles(what: string, uris: readonly vscode.Uri[]): void {
+  logFiles(what: string, uris: readonly vscode.Uri[], level: "info" | "debug" = "info"): void {
     if (uris.length === 0) {
       return;
     }
@@ -118,7 +122,7 @@ export class ModelContext implements vscode.Disposable {
       .slice(0, LOGGED_PATH_LIMIT)
       .map((uri) => vscode.workspace.asRelativePath(uri));
     const rest = uris.length - shown.length;
-    this.log.info(
+    this.log[level](
       `${what} (${countFiles(uris.length)}): ${shown.join(", ")}${rest > 0 ? `, and ${rest} more` : ""}`,
     );
   }

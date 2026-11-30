@@ -2433,7 +2433,10 @@ test("the byte order mark stays out of the reviewed text", async () => {
 function logged(): string[] {
   const lines: string[] = [];
   model.dispose();
-  model = new ChangeModel(store, undefined, { info: (message) => lines.push(message) });
+  model = new ChangeModel(store, undefined, {
+    info: (message) => lines.push(`[info] ${message}`),
+    debug: (message) => lines.push(`[debug] ${message}`),
+  });
   return lines;
 }
 
@@ -2449,7 +2452,7 @@ test("a rescope names the files it brought into the baseline, and why", async ()
   await model.rescope("gitignore");
 
   expect(log).toContain(
-    `Scope changed because the root .gitignore changed; files entered the baseline (1 file): ${path.join("generated", "g.ts")}`,
+    `[debug] Scope changed because the root .gitignore changed; files entered the baseline (1 file): ${path.join("generated", "g.ts")}`,
   );
 });
 
@@ -2463,7 +2466,9 @@ test("a refresh reports how many files were pending before and after it", async 
   await model.reconcile(false);
 
   // When the panel draws fewer rows than this line reports, the model was not what fell behind.
-  expect(log).toContain("The refresh by content finished with 1 file pending, from 0 before.");
+  expect(log).toContain(
+    "[debug] The refresh by content finished with 1 file pending, from 0 before.",
+  );
 });
 
 test("a view mode switch reports what the regrouped panel had to draw", async () => {
@@ -2476,7 +2481,7 @@ test("a view mode switch reports what the regrouped panel had to draw", async ()
 
   await model.setViewMode("list");
 
-  expect(log).toEqual(["The changes panel switched to the list view with 1 file pending."]);
+  expect(log).toEqual(["[debug] The changes panel switched to the list view with 1 file pending."]);
 });
 
 test("a rescope leaves a pending addition under review while it takes in newly included files", async () => {
@@ -2498,8 +2503,8 @@ test("a rescope leaves a pending addition under review while it takes in newly i
   expect(store.has(key("new.ts"))).toBe(false);
   expect(store.has(key(path.join("generated", "g.ts")))).toBe(true);
   expect(log).toEqual([
-    `Scope changed because the root .gitignore changed; files entered the baseline (1 file): ${path.join("generated", "g.ts")}`,
-    "The scan by stat finished with 1 file pending, from 1 before.",
+    `[debug] Scope changed because the root .gitignore changed; files entered the baseline (1 file): ${path.join("generated", "g.ts")}`,
+    "[debug] The scan by stat finished with 1 file pending, from 1 before.",
   ]);
 });
 
@@ -2514,7 +2519,9 @@ test("a file VS Code creates over a pending addition is logged as a pending file
   await model.handleEditorCreate([uri("new.ts")]);
 
   expect(model.files).toEqual([]);
-  expect(log).toEqual(["Created in VS Code; pending files entered the baseline (1 file): new.ts"]);
+  expect(log).toEqual([
+    "[info] Created in VS Code; pending files entered the baseline (1 file): new.ts",
+  ]);
 });
 
 test("Git's adoption names the pending files it took out of review", async () => {
@@ -2529,7 +2536,7 @@ test("Git's adoption names the pending files it took out of review", async () =>
   await model.absorbGitRewrite([uri("a.ts")], recorded);
 
   expect(log).toEqual([
-    "Git rewrote the working tree; pending files entered the baseline (1 file): a.ts",
+    "[info] Git rewrote the working tree; pending files entered the baseline (1 file): a.ts",
   ]);
 });
 
@@ -2547,7 +2554,22 @@ test("accepts are logged, so an accidental one can be told apart from an automat
   await model.acceptFile(key("a.ts"));
   await model.acceptAll();
 
-  expect(log).toEqual(["Accepted (1 file): a.ts", "Accepted (1 file): b.ts"]);
+  expect(log).toEqual(["[info] Accepted (1 file): a.ts", "[info] Accepted (1 file): b.ts"]);
+});
+
+test("a block accept is logged only at debug, as the editor already shows it", async () => {
+  const log = logged();
+  await write("a.ts", "one\ntwo\n");
+  await model.initialize();
+  log.length = 0;
+  await write("a.ts", "ONE\ntwo\n");
+  await model.handleDiskWrite(uri("a.ts"));
+
+  const signature = must(model.get(key("a.ts"))?.signatures[0], "the block's signature");
+  await model.acceptHunk(key("a.ts"), signature);
+
+  expect(log).toContain("[debug] Accepted one block (1 file): a.ts");
+  expect(log.filter((line) => line.startsWith("[info]"))).toEqual([]);
 });
 
 test("a reset names the pending changes it accepted", async () => {
@@ -2561,8 +2583,8 @@ test("a reset names the pending changes it accepted", async () => {
   await model.captureBaseline(false);
 
   expect(log).toEqual([
-    "Reset the baseline from 1 file.",
-    "Pending changes the reset accepted (1 file): a.ts",
+    "[info] Reset the baseline from 1 file.",
+    "[info] Pending changes the reset accepted (1 file): a.ts",
   ]);
 });
 

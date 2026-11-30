@@ -206,7 +206,7 @@ test("a show VS Code has already drawn from the current model is left alone", as
 
   expect(rebuilt).toBe(0);
   expect(output().lines.at(-2)).toBe(
-    "[info] The changes panel was shown with 1 file already drawn.",
+    "[debug] The changes panel was shown with 1 file already drawn.",
   );
   expect(output().lines.at(-1)).toBe("[debug] The changes panel drew 1 file.");
 });
@@ -390,7 +390,7 @@ test("a show reveals the active file only once the rebuilt rows are drawn", asyn
   treeView().setVisible(true);
   vi.advanceTimersByTime(300);
   expect(output().lines.at(-1)).toBe(
-    "[info] The changes panel was shown and rebuilt with 1 file, as VS Code had no rows for the top level.",
+    "[debug] The changes panel was shown and rebuilt with 1 file, as VS Code had no rows for the top level.",
   );
 
   // A reveal sent while VS Code is still fetching the rebuilt rows would cancel the fetches.
@@ -423,7 +423,7 @@ test("the first show waits for VS Code's own fetches before it judges the panel"
   vi.advanceTimersByTime(600);
   expect(rebuilt).toBe(0);
   expect(output().lines.at(-2)).toBe(
-    "[info] The changes panel was shown with 1 file already drawn.",
+    "[debug] The changes panel was shown with 1 file already drawn.",
   );
 });
 
@@ -474,7 +474,7 @@ test("a show waits for VS Code to stop fetching before it rebuilds stale rows", 
   vi.advanceTimersByTime(200);
   expect(rebuilt).toBe(1);
   expect(output().lines.at(-1)).toBe(
-    "[info] The changes panel was shown and rebuilt with 1 file, as VS Code had no rows for the top level.",
+    "[debug] The changes panel was shown and rebuilt with 1 file, as VS Code had no rows for the top level.",
   );
 });
 
@@ -518,7 +518,7 @@ test("the panel is rebuilt from the model each time it is shown", async () => {
   expect(rebuilt).toBe(1);
   // A panel that still draws too few rows after this needs the log to say the rebuild ran.
   expect(output().lines.at(-1)).toBe(
-    "[info] The changes panel was shown and rebuilt with 1 file, as VS Code had no rows for the top level.",
+    "[debug] The changes panel was shown and rebuilt with 1 file, as VS Code had no rows for the top level.",
   );
 });
 

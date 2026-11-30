@@ -178,12 +178,12 @@ export class ChangesPanel implements vscode.Disposable {
       this.showPending = false;
       this.revealPending = true;
       if (missing.length === 0) {
-        this.log.info(`The changes panel was shown with ${this.pendingCount()} already drawn.`);
+        this.log.debug(`The changes panel was shown with ${this.pendingCount()} already drawn.`);
       } else {
         // A hidden panel is sent no refreshes, so a show usually finds the rows VS Code drew
         // before the panel was hidden.
         this.repair();
-        this.log.info(
+        this.log.debug(
           `The changes panel was shown and rebuilt with ${this.pendingCount()}, as VS Code had no rows for ${missing.join(", ")}.`,
         );
         return;

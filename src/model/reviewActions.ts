@@ -92,7 +92,7 @@ export class ReviewActions {
     await this.deriver.recompute(file.uri);
     this.context.warnIfCrowded();
     await this.store.flush();
-    this.context.logFiles("Accepted one block", [file.uri]);
+    this.context.logFiles("Accepted one block", [file.uri], "debug");
     return true;
   }
 
